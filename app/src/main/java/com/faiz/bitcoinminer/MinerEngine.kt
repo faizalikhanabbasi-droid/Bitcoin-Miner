@@ -47,6 +47,7 @@ data class MinerStats(
     val rejected: Int = 0,
     val bestShareDifficulty: Double = 0.0,
     val poolDifficulty: Double = 0.0,
+    val secondsPerShare: Double = 0.0,
     val jobId: String = "—",
     val uptimeSeconds: Long = 0L,
     val lastMessage: String = "Ready to connect",
@@ -72,11 +73,14 @@ private data class MiningJob(
             merkle = MinerEngine.doubleSha256(merkle + MinerEngine.doubleSha256(MinerEngine.hexToBytes(merkleBranch.optString(i))))
         }
         val prefix = ByteArray(76)
-        MinerEngine.hexToBytes(versionHex).copyInto(prefix, 0, 0, 4)
-        MinerEngine.hexToBytes(prevHashHex).reversedArray().copyInto(prefix, 4, 0, 32)
-        merkle.reversedArray().copyInto(prefix, 36, 0, 32)
-        MinerEngine.hexToBytes(ntimeHex).copyInto(prefix, 68, 0, 4)
-        MinerEngine.hexToBytes(nbitsHex).copyInto(prefix, 72, 0, 4)
+        // Stratum sends version/ntime/nbits as big-endian hex of little-endian 32-bit words.
+        MinerEngine.hexToBytes(versionHex).reversedArray().copyInto(prefix, 0, 0, 4)
+        // Stratum prevhash is header order with each 4-byte word byte-swapped.
+        MinerEngine.wordSwap32(MinerEngine.hexToBytes(prevHashHex)).copyInto(prefix, 4, 0, 32)
+        // Merkle root from double-SHA256 is already in internal (header) byte order.
+        merkle.copyInto(prefix, 36, 0, 32)
+        MinerEngine.hexToBytes(ntimeHex).reversedArray().copyInto(prefix, 68, 0, 4)
+        MinerEngine.hexToBytes(nbitsHex).reversedArray().copyInto(prefix, 72, 0, 4)
         return prefix
     }
 }
@@ -270,6 +274,11 @@ class MinerEngine(
                     status = MinerStatus.MINING
                     lastMessage = "Authorized — waiting for first job"
                     log("Pool authorized worker")
+                    sendLine(JSONObject().apply {
+                        put("id", 3)
+                        put("method", "mining.suggest_difficulty")
+                        put("params", JSONArray().put(0.01))
+                    }.toString())
                     emitStats()
                 } else {
                     status = MinerStatus.ERROR
@@ -305,10 +314,8 @@ class MinerEngine(
         val ntimeHex = params.optString(7)
         val cleanJobs = params.optBoolean(8, true)
 
-        val nbits = ((nbitsHex.substring(6, 8).toInt(16) shl 24) or
-            (nbitsHex.substring(4, 6).toInt(16) shl 16) or
-            (nbitsHex.substring(2, 4).toInt(16) shl 8) or
-            nbitsHex.substring(0, 2).toInt(16))
+        // nbits arrives as big-endian hex of the compact difficulty integer.
+        val nbits = nbitsHex.toInt(16)
         val networkTarget = targetFromCompact(nbits)
         val job = MiningJob(
             jobId = jobId,
@@ -459,6 +466,9 @@ class MinerEngine(
                 rejected = rejected.get().toInt(),
                 bestShareDifficulty = bestShare.get().toDouble(),
                 poolDifficulty = poolDifficulty,
+                secondsPerShare = if (hashRate > 0.0 && poolDifficulty > 0.0) {
+                    poolDifficulty * 4294967296.0 / hashRate
+                } else 0.0,
                 jobId = currentJob?.jobId ?: "—",
                 uptimeSeconds = if (running.get()) (System.currentTimeMillis() - startedAt.get()) / 1000 else 0L,
                 lastMessage = lastMessage,
@@ -522,6 +532,16 @@ class MinerEngine(
             return d.digest(d.digest(data))
         }
 
+        /** Stratum prevhash: swap bytes inside each 32-bit word, keeping word order. */
+        fun wordSwap32(bytes: ByteArray): ByteArray {
+            val out = ByteArray(bytes.size)
+            for (i in bytes.indices step 4) {
+                val end = minOf(i + 4, bytes.size)
+                for (j in 0 until end - i) out[i + j] = bytes[end - 1 - j]
+            }
+            return out
+        }
+
         fun hexToBytes(hex: String): ByteArray {
             val clean = if (hex.length % 2 == 0) hex else "0$hex"
             val out = ByteArray(clean.length / 2)
@@ -571,5 +591,14 @@ class MinerEngine(
         fun formatUptime(seconds: Long): String = "%02d:%02d:%02d".format(
             seconds / 3600, (seconds % 3600) / 60, seconds % 60
         )
+
+        fun formatDuration(seconds: Double): String = when {
+            seconds <= 0.0 -> "—"
+            seconds < 60 -> "%.0f s".format(seconds)
+            seconds < 3600 -> "%.1f min".format(seconds / 60)
+            seconds < 86400 -> "%.1f hrs".format(seconds / 3600)
+            seconds < 86400 * 365 -> "%.1f days".format(seconds / 86400)
+            else -> "%.1f years".format(seconds / (86400 * 365))
+        }
     }
 }

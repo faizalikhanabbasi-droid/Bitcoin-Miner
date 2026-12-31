@@ -146,8 +146,8 @@ private fun MinerScreen(vm: MinerViewModel, activity: ComponentActivity) {
                     Text("HONEST REALITY CHECK", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "This is a real Stratum CPU miner — it computes actual SHA-256d headers and submits real shares. " +
-                            "A phone does ~1–5 MH/s while ASIC miners do ~200 TH/s, so expected earnings ≈ 0 BTC. " +
-                            "It will warm the battery; use for learning / testing pool connectivity, not profit.",
+                            "Pools assign phone CPUs difficulty 16k–262k (billions of hashes per share), while ASICs do ~200 TH/s, " +
+                            "so expected earnings ≈ 0 BTC. It will warm the battery; use for learning / pool testing, not profit.",
                         color = Color(0xFFE5D9BE), fontSize = 12.sp, lineHeight = 17.sp
                     )
                     Text(
@@ -286,6 +286,7 @@ private fun StatsGrid(stats: MinerStats) {
         "Shares rejected" to "${stats.rejected}",
         "Best share diff" to MinerEngine.formatNumber(stats.bestShareDifficulty),
         "Pool difficulty" to MinerEngine.formatNumber(stats.poolDifficulty),
+        "Avg time / share" to MinerEngine.formatDuration(stats.secondsPerShare),
         "Uptime" to MinerEngine.formatUptime(stats.uptimeSeconds)
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
