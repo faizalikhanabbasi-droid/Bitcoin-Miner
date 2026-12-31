@@ -66,17 +66,17 @@ private data class MiningJob(
     val shareTarget: BigInteger
 ) {
     fun prefixFor(extraNonce2Hex: String): ByteArray {
-        val coinbaseBytes = hexToBytes(coinbaseBase + extraNonce2Hex + coinbaseTail)
-        var merkle = doubleSha256(coinbaseBytes)
+        val coinbaseBytes = MinerEngine.hexToBytes(coinbaseBase + extraNonce2Hex + coinbaseTail)
+        var merkle = MinerEngine.doubleSha256(coinbaseBytes)
         for (i in 0 until merkleBranch.length()) {
-            merkle = doubleSha256(merkle + doubleSha256(hexToBytes(merkleBranch.optString(i))))
+            merkle = MinerEngine.doubleSha256(merkle + MinerEngine.doubleSha256(MinerEngine.hexToBytes(merkleBranch.optString(i))))
         }
         val prefix = ByteArray(76)
-        hexToBytes(versionHex).copyInto(prefix, 0, 0, 4)
-        hexToBytes(prevHashHex).reversedArray().copyInto(prefix, 4, 0, 32)
+        MinerEngine.hexToBytes(versionHex).copyInto(prefix, 0, 0, 4)
+        MinerEngine.hexToBytes(prevHashHex).reversedArray().copyInto(prefix, 4, 0, 32)
         merkle.reversedArray().copyInto(prefix, 36, 0, 32)
-        hexToBytes(ntimeHex).copyInto(prefix, 68, 0, 4)
-        hexToBytes(nbitsHex).copyInto(prefix, 72, 0, 4)
+        MinerEngine.hexToBytes(ntimeHex).copyInto(prefix, 68, 0, 4)
+        MinerEngine.hexToBytes(nbitsHex).copyInto(prefix, 72, 0, 4)
         return prefix
     }
 }
@@ -455,8 +455,8 @@ class MinerEngine(
                 status = status,
                 hashRate = hashRate,
                 totalHashes = totalHashes.get(),
-                accepted = accepted.get(),
-                rejected = rejected.get(),
+                accepted = accepted.get().toInt(),
+                rejected = rejected.get().toInt(),
                 bestShareDifficulty = bestShare.get().toDouble(),
                 poolDifficulty = poolDifficulty,
                 jobId = currentJob?.jobId ?: "—",
@@ -513,7 +513,7 @@ class MinerEngine(
 
         fun shareTargetFor(difficulty: Double): BigInteger {
             val d = difficulty.coerceAtLeast(0.0001)
-            return ONE_TARGET.divide(BigDecimal.valueOf(d), 0, RoundingMode.FLOOR).toBigInteger()
+            return ONE_TARGET.toBigDecimal().divide(BigDecimal.valueOf(d), 0, RoundingMode.FLOOR).toBigInteger()
                 .coerceAtLeast(BigInteger.ONE)
         }
 

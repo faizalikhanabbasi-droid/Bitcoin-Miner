@@ -1,8 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/skydive_icon_fg_1798723057374"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E7B75A"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M39,26 L39,82 M47,26 L47,82" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E7B75A"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M47,34 L61,34 C70,34 75,38 75,44 C75,50 70,54 61,54 L47,54 M47,54 L63,54 C73,54 78,59 78,66 C78,73 73,78 63,78 L47,78" />
+</vector>
